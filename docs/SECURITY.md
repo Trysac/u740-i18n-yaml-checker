@@ -1,27 +1,11 @@
-# Security notes
+# Security
 
 ## Threat model
 
-The gem `u740-i18n-yaml-checker` is a pure library without I/O. The main risks are:
+Defended: untrusted YAML locale files passed to the checker. YAML is parsed with `YAML.safe_load` with `permitted_classes: []` and `aliases: false`, so object tags and aliases are rejected and no Ruby object is created from a tag. Duplicate keys are detected by traversing the Psych AST and raise `I18nYamlChecker::Error` with both line numbers where available. Parse errors, `Psych::DisallowedClass` and duplicate-key errors are caught and re-raised as `I18nYamlChecker::Error` including the file name and, where known, the line. Source files are read as text and are not evaluated or executed.
 
-- **Supply chain**: a compromised gem or CI action. Mitigation: standard library only, every gem
-  pinned by the committed `Gemfile.lock` (frozen installs), bundler-audit (the Ruby Advisory
-  Database) and OSV-Scanner over `Gemfile.lock` in the gates, Dependabot weekly updates, actions
-  pinned by commit SHA, minimal workflow permissions, MFA required to publish
-  (`rubygems_mfa_required`).
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files and RubyGems credentials are never committed.
-- **Insecure code**: code evaluation, command injection, object injection through `Marshal.load`
-  or unsafe YAML, method dispatch chosen by input (`send`), disabled TLS verification.
-  Mitigation: RuboCop's Security and Lint cops and the factory's Semgrep rules
-  (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and raise
-  explicit, documented errors; never deserialize untrusted data with `Marshal`; never build a
-  shell command line from data.
+Not defended: denial of service from very large or deeply nested YAML files beyond the parser's own defaults; the checker adds no explicit file-size, nesting-depth or time limit. Path traversal and symlink attacks when the `locales` or `source` directories are attacker-controlled; paths are passed to file reads and no canonicalisation or symlink restriction is implemented beyond operating-system defaults. The checker reads only `.rb` and `.erb` source files and YAML locale files; it loads no web framework and makes no network requests. A translation call inside a comment counts as a use because source is read as text.
 
-## Publishing
+## Reporting a vulnerability
 
-Releases are git tags; publishing on RubyGems needs an account with MFA, whose credentials are
-never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+Please open a private security advisory on GitHub.

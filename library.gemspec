@@ -7,7 +7,8 @@
 # required version.rb would count as uncovered. The optional carriage return keeps the match on a CRLF checkout.
 Gem::Specification.new do |spec|
   spec.name = "u740-i18n-yaml-checker"
-  spec.version = File.read(File.join(__dir__, "lib/trysac/i18n_yaml_checker/version.rb"))[/^\s*VERSION = "([^"]+)"\r?$/, 1]
+  spec.version = File.read(File.join(__dir__, "lib/trysac/i18n_yaml_checker/version.rb"))[/^\s*VERSION = "([^"]+)"\r?$/,
+                                                                                          1]
   spec.authors = ["Miguel Gomez"]
   spec.summary = <<~SUMMARY.strip
     Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem
@@ -24,4 +25,6 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir["lib/**/*.rb", "CHANGELOG.md", "LICENSE", "README.md"]
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "rake", ">=13", "<14"
 end
