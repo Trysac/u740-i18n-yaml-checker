@@ -1,0 +1,1 @@
+{"lang": "ruby", "package": "u740-i18n-yaml-checker", "commands": {"install": [["bundle", "install"]], "check": [["ruby", "scripts/check.rb"]]}}
