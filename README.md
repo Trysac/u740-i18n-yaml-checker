@@ -1,49 +1,102 @@
 # i18n-yaml-checker
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Trysac/u740-i18n-yaml-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u740-i18n-yaml-checker/actions/workflows/ci.yml)
 
-Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem
+Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem. It compares locale files with each other and scans `.rb` and `.erb` source files for translation calls, without starting the application. It was tested on fixture folders, not on a running application.
 
-## Problem
+## Installation
 
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+Since the gem is not yet published, install it directly from the repository:
 
-## Install
-
-```ruby
-# Gemfile
-gem "u740-i18n-yaml-checker"
+```bash
+gem build library.gemspec
+gem install ./u740-i18n-yaml-checker-*.gem
 ```
 
-Until it is published on RubyGems, point the Gemfile at a release tag:
-`gem "u740-i18n-yaml-checker", git: "https://github.com/Trysac/u740-i18n-yaml-checker", tag: "v0.1.0"`. Requires Ruby 4.0 or newer. No
-dependencies outside the Ruby standard library.
+Or add it to your Gemfile with a path:
+
+```ruby
+gem 'u740-i18n-yaml-checker', path: 'path/to/u740-i18n-yaml-checker', require: 'i18n_yaml_checker'
+```
 
 ## Usage
 
+### Rake task
+
+Add to your `Rakefile`:
+
 ```ruby
-require "trysac/i18n_yaml_checker"
-
-# normalize trims surrounding whitespace and lower-cases the text.
-Trysac::I18nYamlChecker::Text.normalize("  Hello World ") # => "hello world"
-
-# Blank input is rejected explicitly instead of returning an empty string.
-Trysac::I18nYamlChecker::Text.normalize("   ") # raises Trysac::I18nYamlChecker::BlankInputError ("input is blank")
+require 'i18n_yaml_checker/tasks'
+I18nYamlChecker::Tasks.new(locales: 'config/locales', source: 'app')
 ```
 
-## Documentation
+Then run `rake i18n:check`. It prints `no problems found` when clean, otherwise lists each problem and exits with status 1. Notes are printed as `note: ...` and do not fail the task. The gem installs no executable program.
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+### Programmatic API
+
+```ruby
+require 'i18n_yaml_checker'
+
+result = I18nYamlChecker.check(locales: 'config/locales', source: 'app', ignore: ['devise.*'])
+result.ok?        # true or false
+result.problems   # array of human-readable problem strings
+result.notes      # array of notes, including dynamic key patterns
+result.to_json    # deterministic JSON; identical bytes on repeated runs
+```
+
+Options are `locales` (directory of YAML locale files), `source` (directory scanned for uses) and optional `ignore` (array of wildcard patterns). Keys matching an ignore pattern are excluded from all checks. `I18nYamlChecker::Error` is raised for YAML aliases, object tags and duplicate keys; the message includes the file name and, where known, the line.
+
+Limits: the source is read as text, not compiled or executed; a call inside a comment therefore counts as a use. Lazy lookups such as `t('.title')` are resolved only in ERB views under `app/views`, using the file path (`app/views/users/show.html.erb` makes `users.show.title`); a lazy key outside a view is reported as a note. Dynamic keys such as `t("status.#{name}")` mark every key under `status.` as used and are reported as a note; a key with no fixed prefix, such as `t("#{name}")`, marks nothing as used and is reported as a note. Files are read in name order and, when two files define the same key for one locale, the later file wins. A hash with `other` and only plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) is treated as one key. The checker does not translate text, edit locale files or read `.rb` locale files.
+
+### Ignore patterns
+
+Keys matching wildcard patterns (for example `devise.*`) are excluded from all checks.
+
+### Which calls count as a use
+
+`t` and `translate` with a literal key count, with or without parentheses and with or without a receiver: `t('a.b')`, `t("a.b")`, `t 'a.b'`, `I18n.t('a.b')`, `I18n.translate('a.b')` and `helpers.t('a.b')`. The source is read as text, so a call inside a comment also counts.
+
+### Lazy lookup
+
+In ERB views under `app/views`, the lazy form `t('.title')` resolves to the full key based on the file path. In `app/views/users/show.html.erb`, `t('.title')` becomes `users.show.title`. A lazy key outside a view cannot be resolved and is reported as a note.
+
+### Dynamic keys
+
+Keys built with string interpolation such as `t("status.#{name}")` mark every key under the prefix `status.` as used and are reported as a note. A key with no fixed start, such as `t("#{name}")`, marks nothing as used and is also reported as a note.
+
+### Plural groups
+
+A hash that has `other` and only plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) is treated as a single key, because languages need different categories. Placeholders from all plural variants are merged.
+
+### Several files for one locale
+
+Files are read in name order. When two files define the same key for the same locale, the later file wins, as in the `i18n` gem.
+
+### Safety
+
+YAML files are parsed with `YAML.safe_load` using `permitted_classes: []` and `aliases: false`. Aliases, object tags and duplicate keys raise `I18nYamlChecker::Error` with the file and, where it is known, the line. The tool reads files only and loads no web framework. See [docs/SECURITY.md](docs/SECURITY.md) for the threat model.
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+Run the test suite:
+
+```bash
+bundle install
+bundle exec rspec
+```
+
+Run the full quality gate:
+
+```bash
+ruby scripts/check.rb
+```
+
+The README examples were checked against fixture folders, not against a running application.
+
+## Development
+
+After checking out the repo, run `bundle install` to install dependencies. Then run the specs with `bundle exec rspec`.
 
 ## License
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+The gem is available as open source under the terms of the [MIT License](LICENSE).

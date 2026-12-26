@@ -3,35 +3,21 @@
 ## Running
 
 ```sh
-bundle exec rspec        # specs, property specs included
+bundle exec rspec        # the spec suite
 ruby scripts/check.rb    # every gate, as CI and the factory run it
 ```
 
 ## Policy
 
-- Line coverage of `lib/` (measured by SimpleCov) must stay at or above 80 %; the gate fails below
-  it, and `# :nocov:` or `# simplecov:disable` comments in `lib/` fail it too.
-- Specs exercise the public API. They assert every observable effect: returned values, raised
-  errors (`raise_error`) and their messages.
-- Property specs state invariants such as idempotence or round trips over inputs generated with a
-  seeded `Random`, so every run checks the same cases.
+- Line coverage of `lib/` (measured by SimpleCov) must stay at or above 80 %; the gate fails below it, and `# :nocov:` or `# simplecov:disable` comments in `lib/` fail it too.
+- Specs exercise the public API. They assert every observable effect: returned values, raised errors (`raise_error`) and their messages.
 - Each bug fix starts with a failing spec that reproduces it.
-- Specs are deterministic: no network, no wall clock, no dependence on order (RSpec runs them in
-  random order).
+- Specs are deterministic: no network, no wall clock, no dependence on order (RSpec runs them in random order).
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit and property specs, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Tag the example group or example
-  with `:conformance`; the tests gate excludes the tag (`--tag ~conformance`) unless
-  `scripts/check.rb` runs with `FABRICA_CI=1`, while RuboCop always checks it. The CI
-  `conformance` job sets `FABRICA_CI=1` and runs the full suite. Tools are installed by the
-  optional `ci/conformance-setup.sh` (bash, CI only; verify every download against a pinned
-  SHA-256), and specs call `skip` with a clear message when their tool is missing.
+There is one test tier. The suite runs with `bundle exec rspec` locally and with `ruby scripts/check.rb` in CI; it uses no network and no remote service. No external-tool conformance tier or setup script exists.
 
 ## Layout
 
-Specs live in `spec/`, mirroring `lib/` (`spec/trysac/i18n_yaml_checker/*_spec.rb`), and start with
-`require "spec_helper"`. Fixtures and golden files go in `spec/fixtures/` (read them with
-`File.join(__dir__, "fixtures", ...)` relative to the spec).
+Specs live in `spec/`, mirroring `lib/`, and start with `require "spec_helper"`. Fixtures go in `spec/fixtures/`. The suite covers the public API `I18nYamlChecker.check` and the Result object, missing and unused keys with file and line, literal calls in `.rb` and `.erb`, lazy lookups in `app/views`, dynamic keys as notes, placeholder differences, plural groups, ignore patterns, safe YAML loading and duplicate-key errors, deterministic `to_json`, and the Rake task. The Rake-task spec starts `rake i18n:check` as a separate process with `Open3.capture3` on a fixture application and checks that its output contains `missing es.farewell` and its exit code is 1.

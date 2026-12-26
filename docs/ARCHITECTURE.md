@@ -1,32 +1,41 @@
 # Architecture
 
-## Purpose
+## Overview
 
-The gem `u740-i18n-yaml-checker` is a small, dependency-free Ruby library: Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem
+The gem is a Rake-task and library utility for checking Ruby i18n YAML locale files. It compares keys across locale files, scans `.rb` and `.erb` source code for used keys, and reports missing, unused and placeholder-inconsistent translations with file and line. It installs no program and starts no application.
 
-## Shape
+## Components
 
-```text
-caller code --> require "trysac/i18n_yaml_checker" (lib/trysac/i18n_yaml_checker.rb)
-                    |
-                    +-- module Trysac::I18nYamlChecker (lib/trysac/i18n_yaml_checker/)
-                          +-- modules with pure module functions; no I/O, no global mutable state
-                          +-- @api private helpers (optional)
-```
+- `I18nYamlChecker::Checker` - core logic: loads locale files, parses YAML safely, flattens keys, scans source and computes problems.
+- `I18nYamlChecker::Result` - immutable result object with sorted problems and notes; serializable to deterministic JSON.
+- `I18nYamlChecker::Error` - base error class.
+- `I18nYamlChecker::Tasks` - Rake task definition (`i18n:check`).
+- `I18nYamlChecker.check` - public entry point returning a `Result`.
 
-- **Public API**: every public module, class, constant and method under `lib/` that is not marked
-  `@api private`. Private helpers may change without a major version.
-- **Errors**: invalid input raises an `ArgumentError` subclass of the library (such as
-  `BlankInputError`) documented with `@raise`. The library never prints, exits, monkey-patches
-  core classes or changes global state.
-- **Side effects**: none. If a feature needs I/O, accept an IO object, a string or a small duck
-  type instead of opening files, and record the choice in an ADR.
+## YAML parsing
 
-## Quality contract
+YAML is parsed with `Psych::AST` for duplicate detection and line numbers, then `YAML.safe_load` with `permitted_classes: []` and `aliases: false` to prevent object injection. Duplicate keys are detected by traversing the AST and raising `Error` with both line numbers where available. Errors include the file name and, where known, the line.
 
-`scripts/check.rb` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
+## Key flattening
+
+Locale files have top-level keys representing locales. Under each locale, nested hashes are flattened into dot-separated keys. Plural groups (hashes containing `other` and only the plural categories `zero`, `one`, `two`, `few`, `many`, `other`) are treated as single keys; placeholders from all plural variants are merged. Files are read in name order and the later file wins when the same key is defined twice for one locale.
+
+## Source scanning
+
+Source files (`.rb` and `.erb`) are scanned as text for translation calls: `t('...')`, `translate('...')`, `I18n.t('...')` and `I18n.translate('...')`, with or without parentheses and with or without a receiver. String arguments are unescaped. Dynamic keys with `#{...}` contribute a prefix that marks all matching keys as used and are reported as notes. Lazy lookups in ERB views under `app/views/` are resolved using the file path; lazy lookups elsewhere are reported as notes.
+
+## Problem generation
+
+- **Missing**: For each locale (except the reference, usually `en`), keys present in the reference but absent in the locale are reported.
+- **Unused**: Keys not found in source and not under a dynamic prefix are reported per locale with file and line.
+- **Placeholders**: Placeholders (`%{name}`) are compared between the reference and each locale.
+
+Problems and notes are sorted for deterministic output. `Result#to_json` gives identical bytes on repeated runs.
 
 ## Decisions
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- Use `YAML.safe_load` to prevent code execution.
+- Treat plural groups as single keys to avoid false "missing" reports for individual plural variants.
+- Support ignore patterns with simple wildcard matching.
+- Prefer `en` as the reference locale for placeholder comparison.
+- Read source as text; a call inside a comment counts as a use.

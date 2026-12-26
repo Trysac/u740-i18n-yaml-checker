@@ -1,16 +1,15 @@
 # i18n-yaml-checker
 
-> Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem Gem `u740-i18n-yaml-checker`, module `Trysac::I18nYamlChecker`, MIT licensed, Ruby >= 4.0,
-> standard library only.
+> Finds missing, unused and inconsistent translation keys in Ruby i18n YAML locale files, with file and line for each problem. Gem `u740-i18n-yaml-checker`, module `I18nYamlChecker`, MIT licensed, Ruby >= 4.0, Rake dependency `>=13,<14`; no other runtime dependencies.
 
 ## Docs
 
-- [README](README.md): problem, install, usage example
-- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
-- [Architecture](docs/ARCHITECTURE.md): shape of the library and its public API
-- [Testing](docs/TESTING.md): how to run and extend the specs
+- [README](README.md): problem, install, usage, public API, limits and safety link
+- [Architecture](docs/ARCHITECTURE.md): components, YAML parsing, scanning and problem generation
+- [Project](docs/PROJECT.md): objective, scope and effort record
+- [Testing](docs/TESTING.md): how to run and what the suite covers
+- [Security](docs/SECURITY.md): defended and undefended threats
 
 ## Optional
 
 - [Stack](docs/STACK.md): tools used and discarded
-- [Changelog](CHANGELOG.md): release history

@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added initial implementation: missing/unused/placeholder checks, Rake task, safe YAML parsing, deterministic JSON result.
 - Initial project structure from the factory utility template.
